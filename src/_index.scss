@@ -8,6 +8,8 @@
 @use "sass:list";
 @use "sass:map";
 @use "sass:meta";
+@use "sass:selector";
+@use "sass:string";
 
 // The universal property list, never `all:`. `outline`, `appearance` and
 // `white-space` are absent on purpose; `appearance` is set only where a kit
@@ -42,51 +44,74 @@
 // `$appearance` takes controls out of the browser's own drawing, one control
 // at a time: a map from a control to what it becomes. A control left out
 // stays native. See `-appearance` below.
-@mixin rules($cursor-property: --reset--cursor, $appearance: ()) {
+//
+// `$scope` keeps the reset to a container rather than the page: a selector,
+// and the rules reach the elements it matches and everything inside them. See
+// `-within` below.
+@mixin rules($cursor-property: --reset--cursor, $appearance: (), $scope: null) {
   @include -check-appearance($appearance);
+  @include -check-scope($scope);
 
   *,
   *::before,
   *::after {
-    @include -neutral($cursor-property);
+    @include -within($scope) {
+      @include -neutral($cursor-property);
+    }
   }
 
   // The file input's button is a pseudo-element the universal rule does not
   // reach. A rule of its own, because one pseudo-element a browser does not
   // know would drop a whole selector list with it.
   ::file-selector-button {
-    @include -neutral($cursor-property);
+    @include -within($scope) {
+      @include -neutral($cursor-property);
+    }
   }
 
   // The same button by the name Safari knew it by before 16.4.
   ::-webkit-file-upload-button {
-    @include -neutral($cursor-property);
+    @include -within($scope) {
+      @include -neutral($cursor-property);
+    }
   }
 
   // The placeholder's own tone: the text color, until a component sets one.
   ::placeholder {
-    color: inherit;
-    opacity: 1;
+    @include -within($scope) {
+      color: inherit;
+      opacity: 1;
+    }
   }
 
   // A modal dialog's backdrop: clear, as in Chromium, rather than Firefox's
   // tint.
   ::backdrop {
-    background: none;
+    @include -within($scope) {
+      background: none;
+    }
   }
 
   // Browsers on small screens leave the text at the size it is given, rather
   // than inflating it on rotation or in a narrow column: the prefixed property
-  // for iOS Safari, the standard one for Chromium.
-  html {
+  // for iOS Safari, the standard one for Chromium. Both inherit, so a scoped
+  // reset sets them on its container alone.
+  $root: html;
+  @if $scope {
+    $root: ":where(#{$scope})";
+  }
+  #{$root} {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
 
-  // `vh` first, for the browsers before `dvh` (Chromium 107, Firefox 100).
-  body {
-    min-height: 100vh;
-    min-height: 100dvh;
+  // `vh` first, for the browsers before `dvh` (Chromium 107, Firefox 100). The
+  // page's alone: a container keeps its own height.
+  @if not $scope {
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
   }
 
   img,
@@ -94,35 +119,47 @@
   video,
   canvas,
   svg {
-    display: block;
-    max-width: 100%;
+    @include -within($scope) {
+      display: block;
+      max-width: 100%;
+    }
   }
 
   // `cursor: inherit` ends at `html` as `auto`, which WebKit alone turns into
   // a hand on links; `default` suppresses it in every engine.
   a:any-link {
-    #{$cursor-property}: default;
+    @include -within($scope) {
+      #{$cursor-property}: default;
+    }
   }
 
   // The disclosure marker is an affordance, not formatting.
   summary {
-    list-style-type: disclosure-closed;
-    list-style-position: inside;
+    @include -within($scope) {
+      list-style-type: disclosure-closed;
+      list-style-position: inside;
+    }
   }
 
   details[open] > summary {
-    list-style-type: disclosure-open;
+    @include -within($scope) {
+      list-style-type: disclosure-open;
+    }
   }
 
   // The universal `margin: 0` removes the centering these rely on; an open
   // dialog is centered whether it is modal or not. Two rules, because a
   // browser that does not know `:popover-open` would drop the dialog with it.
   dialog {
-    margin: auto;
+    @include -within($scope) {
+      margin: auto;
+    }
   }
 
   [popover]:popover-open {
-    margin: auto;
+    @include -within($scope) {
+      margin: auto;
+    }
   }
 
   // A text field is twenty characters wide, the width `size` and `cols`
@@ -131,23 +168,55 @@
   // given `size` or `cols` keeps the browser's measure of it.
   input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="url"], [type="tel"], [type="password"], [type="number"]):not([size]),
   textarea:not([cols]) {
-    inline-size: 20ch;
+    @include -within($scope) {
+      inline-size: 20ch;
+    }
+  }
+
+  // A disabled control draws at full strength, so its disabled look is the
+  // component's alone; Chromium dims a select. By name, not in the universal
+  // list, where it would undo an `opacity` attribute inside an `<svg>`.
+  button,
+  input,
+  select,
+  textarea {
+    @include -within($scope) {
+      opacity: 1;
+    }
+  }
+
+  // Safari grays each part of a disabled date or time field by itself, past
+  // the field's own color. Only while disabled, so the part being edited keeps
+  // the browser's highlight.
+  // `text` is the separators between the parts.
+  @each $part in (text, year-field, month-field, day-field, hour-field, minute-field, second-field, millisecond-field, meridiem-field) {
+    input:disabled::-webkit-datetime-edit-#{$part} {
+      @include -within($scope) {
+        color: inherit;
+      }
+    }
   }
 
   // Cells sit edge to edge, with no gap between them.
   table {
-    border-collapse: collapse;
-    border-spacing: 0;
+    @include -within($scope) {
+      border-collapse: collapse;
+      border-spacing: 0;
+    }
   }
 
   // `<q>` adds no quotation marks of its own; the text supplies them.
   q::before,
   q::after {
-    content: none;
+    @include -within($scope) {
+      content: none;
+    }
   }
 
   fieldset {
-    min-inline-size: 0;
+    @include -within($scope) {
+      min-inline-size: 0;
+    }
   }
 
   p,
@@ -157,10 +226,95 @@
   h4,
   h5,
   h6 {
-    overflow-wrap: break-word;
+    @include -within($scope) {
+      overflow-wrap: break-word;
+    }
   }
 
-  @include -appearance($appearance, $cursor-property);
+  @include -appearance($appearance, $cursor-property, $scope);
+}
+
+// Keeps the rule it stands in to `$scope`: `img::before` becomes
+// `img:where(.inbox, .inbox *)::before`. `:where()` adds no specificity, so a
+// scoped rule weighs what the same rule weighs on the page, and it goes before
+// a pseudo-element, since nothing may follow one. With no scope the rule
+// stands as written.
+@mixin -within($scope) {
+  @if $scope {
+    @at-root #{-scoped(&, $scope)} {
+      @content;
+    }
+  } @else {
+    @content;
+  }
+}
+
+@function -scoped($selectors, $scope) {
+  $containers: selector.parse($scope);
+  $where: ":where(#{$containers}, #{selector.nest($containers, "*")})";
+  $scoped: ();
+
+  @each $selector in $selectors {
+    $last: list.nth($selector, -1);
+    $pseudo-element: string.index($last, "::") or string.length($last) + 1;
+    $scoped: list.append(
+      $scoped,
+      list.set-nth($selector, -1, string.insert($last, $where, $pseudo-element)),
+      comma
+    );
+  }
+
+  @return $scoped;
+}
+
+// Says no to a scope that could match no element, rather than write a reset
+// that silently reaches nothing.
+@mixin -check-scope($scope) {
+  @if $scope != null {
+    @if meta.type-of($scope) != string or $scope == "" {
+      @error "$scope is a selector in quotes, such as \".inbox\", not #{meta.inspect($scope)}.";
+    }
+
+    $syntax: -syntax($scope);
+    @each $refused in ("::", ":before", ":after", ":first-line", ":first-letter", "&", "%") {
+      @if string.index($syntax, $refused) {
+        @error "$scope is a selector for an element, with no pseudo-element, no & and no placeholder, not #{meta.inspect($scope)}.";
+      }
+    }
+
+    @each $selector in selector.parse($scope) {
+      @if list.index((">", "+", "~"), "#{list.nth($selector, 1)}") or list.index((">", "+", "~"), "#{list.nth($selector, -1)}") {
+        @error "$scope is a whole selector, with no combinator at either end, not #{meta.inspect($scope)}.";
+      }
+    }
+  }
+}
+
+// A selector without its quoted strings and escaped characters, whose
+// contents are text rather than syntax: `[data-x="a::b"]`, `.w-50\%`.
+@function -syntax($selector) {
+  $syntax: "";
+  $quote: null;
+  $escaped: false;
+
+  @for $index from 1 through string.length($selector) {
+    $character: string.slice($selector, $index, $index);
+    @if $escaped {
+      $escaped: false;
+    } @else if $character == "\\" {
+      $escaped: true;
+    } @else if $quote {
+      @if $character == $quote {
+        $quote: null;
+      }
+    } @else if $character == "\"" or $character == "'" {
+      $quote: $character;
+    } @else {
+      $syntax: $syntax + $character;
+    }
+  }
+
+  @return $syntax;
 }
 
 // What each control in `$appearance` can become.
@@ -195,7 +349,7 @@ $-appearance-values: (
 // engine draws as a pseudo-element of its own, cleared like any element. Each
 // pseudo-element has a rule to itself, since one a browser does not know
 // would drop a selector list with it.
-@mixin -appearance($appearance, $cursor-property) {
+@mixin -appearance($appearance, $cursor-property, $scope) {
   $none: ();
   @each $control, $value in $appearance {
     @if $value == none {
@@ -208,35 +362,49 @@ $-appearance-values: (
   @each $control in (checkbox, radio) {
     @if list.index($none, $control) {
       input[type="#{$control}"] {
-        appearance: none;
+        @include -within($scope) {
+          appearance: none;
+        }
       }
     }
   }
 
   @if list.index($none, range) {
     input[type="range"] {
-      appearance: none;
+      @include -within($scope) {
+        appearance: none;
+      }
     }
 
     input[type="range"]::-webkit-slider-runnable-track {
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        @include -neutral($cursor-property);
+      }
     }
 
     input[type="range"]::-webkit-slider-thumb {
-      appearance: none;
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        appearance: none;
+        @include -neutral($cursor-property);
+      }
     }
 
     input[type="range"]::-moz-range-track {
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        @include -neutral($cursor-property);
+      }
     }
 
     input[type="range"]::-moz-range-progress {
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        @include -neutral($cursor-property);
+      }
     }
 
     input[type="range"]::-moz-range-thumb {
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        @include -neutral($cursor-property);
+      }
     }
   }
 
@@ -247,18 +415,24 @@ $-appearance-values: (
   $select: map.get($appearance, select);
   @if $select == none {
     select {
-      appearance: none;
+      @include -within($scope) {
+        appearance: none;
+      }
     }
   } @else if $select {
     select {
-      appearance: base-select;
+      @include -within($scope) {
+        appearance: base-select;
+      }
     }
   }
 
   @if $select == base {
     ::picker(select) {
-      appearance: base-select;
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        appearance: base-select;
+        @include -neutral($cursor-property);
+      }
     }
   }
 
@@ -266,40 +440,54 @@ $-appearance-values: (
   // themselves in Chromium and WebKit.
   @if list.index($none, number) {
     input[type="number"] {
-      appearance: textfield;
+      @include -within($scope) {
+        appearance: textfield;
+      }
     }
 
     input[type="number"]::-webkit-inner-spin-button {
-      appearance: none;
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        appearance: none;
+        @include -neutral($cursor-property);
+      }
     }
 
     input[type="number"]::-webkit-outer-spin-button {
-      appearance: none;
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        appearance: none;
+        @include -neutral($cursor-property);
+      }
     }
   }
 
   @if list.index($none, search) {
     input[type="search"] {
-      appearance: none;
+      @include -within($scope) {
+        appearance: none;
+      }
     }
 
     // WebKit on Linux draws the cancel button as a mask over the text color;
     // clearing its background takes the glyph away.
     input[type="search"]::-webkit-search-cancel-button {
-      appearance: none;
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        appearance: none;
+        @include -neutral($cursor-property);
+      }
     }
 
     input[type="search"]::-webkit-search-decoration {
-      appearance: none;
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        appearance: none;
+        @include -neutral($cursor-property);
+      }
     }
 
     input[type="search"]::-webkit-search-results-button {
-      appearance: none;
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        appearance: none;
+        @include -neutral($cursor-property);
+      }
     }
   }
 
@@ -307,65 +495,93 @@ $-appearance-values: (
   // Its frame goes.
   @if list.index($none, color) {
     input[type="color"] {
-      appearance: none;
+      @include -within($scope) {
+        appearance: none;
+      }
     }
 
     input[type="color"]::-webkit-color-swatch-wrapper {
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        @include -neutral($cursor-property);
+      }
     }
 
     input[type="color"]::-webkit-color-swatch {
-      border: 0 solid;
-      border-radius: 0;
+      @include -within($scope) {
+        border: 0 solid;
+        border-radius: 0;
+      }
     }
 
     input[type="color"]::-moz-color-swatch {
-      border: 0 solid;
-      border-radius: 0;
+      @include -within($scope) {
+        border: 0 solid;
+        border-radius: 0;
+      }
     }
   }
 
   @if list.index($none, progress) {
     progress {
-      appearance: none;
+      @include -within($scope) {
+        appearance: none;
+      }
     }
 
     progress::-webkit-progress-bar {
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        @include -neutral($cursor-property);
+      }
     }
 
     progress::-webkit-progress-value {
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        @include -neutral($cursor-property);
+      }
     }
 
     progress::-moz-progress-bar {
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        @include -neutral($cursor-property);
+      }
     }
   }
 
   @if list.index($none, meter) {
     meter {
-      appearance: none;
+      @include -within($scope) {
+        appearance: none;
+      }
     }
 
     meter::-webkit-meter-bar {
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        @include -neutral($cursor-property);
+      }
     }
 
     meter::-webkit-meter-optimum-value {
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        @include -neutral($cursor-property);
+      }
     }
 
     meter::-webkit-meter-suboptimum-value {
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        @include -neutral($cursor-property);
+      }
     }
 
     meter::-webkit-meter-even-less-good-value {
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        @include -neutral($cursor-property);
+      }
     }
 
     meter::-moz-meter-bar {
-      @include -neutral($cursor-property);
+      @include -within($scope) {
+        @include -neutral($cursor-property);
+      }
     }
   }
 }

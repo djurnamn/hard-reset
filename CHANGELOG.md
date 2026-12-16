@@ -7,6 +7,34 @@ version may break.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
+### Added
+
+- A disabled control draws at full strength: `opacity: 1` on `<button>`,
+  `<input>`, `<select>` and `<textarea>`, for Chromium, which dims a disabled
+  select, and the text color on the parts of a disabled date or time field,
+  for Safari, which grays them. Safari before 17 still lightens the text of a
+  disabled input or textarea, which the known limitations now name.
+- `$scope` on the mixin keeps the reset to a container and everything in it,
+  for a kit embedded in a page it does not own: every rule takes the selector
+  in `:where()`, which adds no specificity, `text-size-adjust` goes on the
+  container, and `body`'s height is left out.
+
+### Changed
+
+- The known limitations name WebKit on Linux keeping its own font and color
+  on a `<select>` that follows an `<audio>` or `<video>` with `controls`, when
+  the styles load through a `<link>`. No rule reaches it; it is WebKit's.
+- The known limitations name the 50% radius Chrome and Edge give a native
+  radio from version 158 or earlier. It is drawn round anyway, and
+  `appearance: none` takes the radius away.
+
+### Fixed
+
+- `import 'hard-reset/css'` and `import 'hard-reset'` pass TypeScript 6 and
+  later, which refuse a side-effect import without type declarations.
+
 ## [0.1.0] - 2026-10-03
 
 The first release.

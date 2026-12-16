@@ -1,6 +1,6 @@
 {
   "name": "hard-reset",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A hard element reset: an explicit property list in a cascade layer, as prebuilt CSS or a Sass mixin.",
   "type": "module",
   "sideEffects": [
@@ -9,11 +9,15 @@
   "style": "./dist/reset.css",
   "exports": {
     ".": {
+      "types": "./src/reset.d.cts",
       "sass": "./src/_index.scss",
       "style": "./dist/reset.css",
       "default": "./dist/reset.css"
     },
-    "./css": "./dist/reset.css",
+    "./css": {
+      "types": "./src/reset.d.cts",
+      "default": "./dist/reset.css"
+    },
     "./scss": "./src/_index.scss",
     "./package.json": "./package.json"
   },
@@ -26,8 +30,12 @@
   ],
   "scripts": {
     "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && sass --no-source-map src/reset.scss dist/reset.css",
-    "prepublishOnly": "pnpm build",
-    "test": "pnpm build && vitest run"
+    "prepublishOnly": "node -e \"console.error('A direct publish is refused: the release tooling publishes this package from the repository root, as a tarball stripped of maintainer notes and checked.'); process.exit(1)\"",
+    "test": "pnpm build && vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings 0",
+    "verify": "pnpm format:check && pnpm lint && pnpm test"
   },
   "keywords": [
     "css",
@@ -37,9 +45,16 @@
     "sass"
   ],
   "devDependencies": {
-    "postcss": "^8.5.0",
-    "sass": "^1.101.0",
-    "vitest": "^4.1.9"
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.2",
+    "sass": "^1.109.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
   },
   "homepage": "https://github.com/djurnamn/hard-reset#readme",
   "repository": {
@@ -50,5 +65,9 @@
     "url": "https://github.com/djurnamn/hard-reset/issues"
   },
   "author": "Björn Djurnamn <bjorn@djurnamn.co>",
-  "license": "MIT"
+  "license": "MIT",
+  "packageManager": "pnpm@11.3.0",
+  "engines": {
+    "node": ">=22"
+  }
 }

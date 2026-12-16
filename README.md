@@ -10,11 +10,20 @@ It ships two ways:
 - **A Sass mixin** with no layer of its own, for a UI kit that compiles the
   reset into its own layer order.
 
+## Install
+
+```sh
+npm install hard-reset
+```
+
 ## Use the CSS
 
 ```css
 @import 'hard-reset/css';
 ```
+
+(With plain `postcss-import`, which does not read a package's `exports`, write
+`@import 'hard-reset'`.)
 
 or from JavaScript, through a bundler:
 
@@ -40,11 +49,11 @@ first in your order statement:
 }
 ```
 
-`pkg:` is Sass's Node package importer (`NodePackageImporter`, Dart Sass 1.71
+`pkg:` is Sass's Node package importer (`NodePackageImporter`, Dart Sass 1.71.1
 or later); a build without it can put `node_modules` on its load path and
 `@use 'hard-reset/src/index' as reset`.
 
-`rules` takes two arguments, each with a default that leaves the reset as the
+`rules` takes three arguments, each with a default that leaves the reset as the
 prebuilt CSS has it:
 
 - **`$cursor-property`**, the custom property the link cursor is set through
@@ -96,6 +105,33 @@ prebuilt CSS has it:
   high contrast mode a native control redraws itself in the system colors; a
   control out of the browser's drawing does not, so the kit styles it under
   `@media (forced-colors: active)`.
+
+- **`$scope`** keeps the reset to a container, for a kit embedded in a page it
+  does not own: a selector in quotes, and the rules reach the elements it
+  matches and everything inside them, and nothing else on the page.
+
+  ```scss
+  @layer kit.reset {
+    @include reset.rules($scope: '[data-kit]');
+  }
+  ```
+
+  Each selector takes the scope in `:where()`, as in
+  `img:where([data-kit], [data-kit] *)`, so a scoped rule weighs what the same
+  rule weighs on the page. Two rules are about the page rather than what is on
+  it: `text-size-adjust` moves from `html` to the container, and `body`'s
+  height is left out, since a container keeps its own.
+
+  The scope keeps the reset in; it does not keep the page's own styles out:
+
+  - What the page sets on the container's surroundings, its font and color
+    among them, is inherited into the container. Set the kit's own type and
+    color on the container, in a later layer.
+  - The page's unlayered CSS beats every layer, this one included, so a page
+    that styles `h1` or `*` outside a layer styles the container's too. A page
+    that embeds a kit puts its own CSS in a layer.
+  - An element rendered elsewhere in the document, such as a menu appended to
+    `body`, is outside the container and is not reset.
 
 ## Browser support
 
@@ -165,6 +201,15 @@ element rules for what that list cannot say.
   that default comes out anywhere from 187 to 241 pixels in the same font,
   since each engine averages a character its own way; in `ch` it is the same
   everywhere. A field given `size` or `cols` keeps the browser's measure.
+- **Disabled controls** draw at full strength: `opacity: 1` on `<button>`,
+  `<input>`, `<select>` and `<textarea>`, since Chromium dims a disabled
+  select to 0.7, and the text color on each part of a disabled date or time
+  field, which Safari otherwise grays by itself. A component states its
+  disabled look in its own colors, and until it does, a disabled text control
+  looks like an enabled one. Safari before 17 still lightens the text of a
+  disabled input or textarea; see Known limitations. The opacity is set on the controls by name, not
+  in the universal rule, where it would undo an `opacity` attribute inside an
+  `<svg>`.
 - **Tables:** collapsed borders and no spacing between cells.
 - **`<q>`** adds no quotation marks of its own.
 - **Long words** in paragraphs and headings wrap rather than overflow.
@@ -240,15 +285,30 @@ These are the leftovers measured in current engines:
 - **Controls drawn natively keep their own size:** checkboxes and radios (12
   to 14 pixels), date and time fields (24 to 28 pixels tall), color, range and
   file inputs, and `<audio>`, which Safari also gives a minimum size.
+- **Chromium rounds a native radio's corners.** Chrome and Edge give a radio
+  a 50% radius (measured in Edge 158 and Chrome 160; Chromium 151 does not).
+  A native radio is drawn round anyway, so nothing changes on screen, and
+  `appearance: none` takes the radius away with the rest of the native look.
 - **Inner layout of controls:** Safari 17 aligns a button's content to the
   start (`align-items: flex-start`) and lays a `<textarea>` out in a column.
   It shows only when a component turns the control into a flex container,
   which is the moment to set `align-items` anyway.
+- **WebKit on Linux can skip restyling a `<select>`.** When an `<audio>` or
+  `<video>` with `controls` comes before it and the page's styles load through
+  a `<link>`, the select keeps WebKit's own font and color until something
+  restyles it, such as a web font loading. It is WebKit's, and a stylesheet
+  of your own that styles the select meets it too; Safari does not.
 
 Older engines leave a few more, gone in current versions: Firefox up to 127
 keeps a 2-pixel border on checkboxes and radios, Firefox 97 keeps its own
 colors on `<option>`, and WebKit 15.4 centers `<th>` text. `<search>` is an
 unknown element, inline rather than block, in engines older than it.
+
+WebKit 15.4 to 16.4 lightens the text of a disabled `<input>` or
+`<textarea>` as it draws it, whatever its `color` and `opacity`. Only a
+`-webkit-text-fill-color` with a color of its own replaces it, and the reset
+states no colors, so a component that supports those versions sets it to its
+disabled text color.
 
 ## Traps it does not set, but you might
 
